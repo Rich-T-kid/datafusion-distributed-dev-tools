@@ -198,6 +198,27 @@ test("accepts repeatable head-only configs", () => {
   );
 });
 
+test("accepts repeatable shared configs", () => {
+  assert.deepEqual(
+    parseComment(
+      `benchmarks run ${TPCH_SF1} --shared-config datafusion.execution.target_partitions=128 --shared-config distributed.max_tasks_per_stage=4`,
+    ),
+    {
+      kind: "request",
+      request: {
+        datasets: [TPCH_SF1],
+        instanceType: "c5n.4xlarge",
+        nodeCount: 12,
+        iterations: 5,
+        sharedConfigs: [
+          "datafusion.execution.target_partitions=128",
+          "distributed.max_tasks_per_stage=4",
+        ],
+      },
+    },
+  );
+});
+
 test("rejects unsafe or duplicate configs", () => {
   assert.deepEqual(
     parseComment(`benchmarks run ${TPCH_SF1} --config x=1;DROP`),
@@ -208,6 +229,13 @@ test("rejects unsafe or duplicate configs", () => {
   );
   assert.deepEqual(
     parseComment(`benchmarks run ${TPCH_SF1} -c x=1 --config x=2`),
+    {
+      kind: "invalid",
+      message: "Config `x` may be specified only once.",
+    },
+  );
+  assert.deepEqual(
+    parseComment(`benchmarks run ${TPCH_SF1} --shared-config x=1 --config x=2`),
     {
       kind: "invalid",
       message: "Config `x` may be specified only once.",
@@ -309,7 +337,7 @@ test("rejects aliases and extra arguments", () => {
     {
       kind: "invalid",
       message:
-        "Expected `benchmarks run <dataset>... [--instance-type <type>] [--nodes <count>] [--iterations <count>] [--base main] [-q/--query <id>]... [-c/--config <key=value>]...`.",
+        "Expected `benchmarks run <dataset>... [--instance-type <type>] [--nodes <count>] [--iterations <count>] [--base main] [-q/--query <id>]... [-c/--config <key=value>]... [--shared-config <key=value>]...`.",
     },
   );
   assert.deepEqual(parseComment(`benchmarks run ${TPCH_SF1} ${TPCH_SF1}`), {

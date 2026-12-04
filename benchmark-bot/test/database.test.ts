@@ -149,6 +149,21 @@ test("persists head-only configs", () => {
   }
 });
 
+test("persists shared configs", () => {
+  const database = new JobDatabase(":memory:");
+  try {
+    database.enqueue({
+      ...JOB,
+      sharedConfigs: ["datafusion.execution.target_partitions=128"],
+    });
+    assert.deepEqual(database.getJobForComment(JOB.commentId)?.sharedConfigs, [
+      "datafusion.execution.target_partitions=128",
+    ]);
+  } finally {
+    database.close();
+  }
+});
+
 test("claims a pending job atomically", () => {
   const database = new JobDatabase(":memory:");
   try {
@@ -269,7 +284,7 @@ test("migrates an unversioned database away from the legacy dataset column", () 
           .prepare("SELECT version FROM schema_version ORDER BY version")
           .all() as { version: number }[]
       ).map(({ version }) => version),
-      [1, 2, 3, 4, 5, 6],
+      [1, 2, 3, 4, 5, 6, 7],
     );
     assert.throws(() =>
       migrated
@@ -315,7 +330,7 @@ test("does not reapply completed database migrations", () => {
             .get() as { count: number }
         ).count,
       ),
-      6,
+      7,
     );
   } finally {
     database.close();
