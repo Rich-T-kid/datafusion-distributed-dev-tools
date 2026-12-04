@@ -219,28 +219,56 @@ test("accepts repeatable shared configs", () => {
   );
 });
 
+test("accepts mixed shared and head-only configs with benchmark options", () => {
+  assert.deepEqual(
+    parseComment(
+      `benchmarks run ${TPCH_SF100} --nodes 4 --shared-config datafusion.execution.target_partitions=256 --iterations 15 -c distributed.collect_dynamic_filters=false --shared-config datafusion.execution.batch_size=8192 --config distributed.max_tasks_per_stage=8 --query q1,q8`,
+    ),
+    {
+      kind: "request",
+      request: {
+        datasets: [TPCH_SF100],
+        instanceType: "c5n.4xlarge",
+        nodeCount: 4,
+        iterations: 15,
+        configs: [
+          "distributed.collect_dynamic_filters=false",
+          "distributed.max_tasks_per_stage=8",
+        ],
+        sharedConfigs: [
+          "datafusion.execution.target_partitions=256",
+          "datafusion.execution.batch_size=8192",
+        ],
+        queries: ["q1", "q8"],
+      },
+    },
+  );
+});
+
 test("rejects unsafe or duplicate configs", () => {
-  assert.deepEqual(
-    parseComment(`benchmarks run ${TPCH_SF1} --config x=1;DROP`),
-    {
-      kind: "invalid",
-      message: "Invalid config `x=1;DROP`; expected a safe `key=value` token.",
-    },
-  );
-  assert.deepEqual(
-    parseComment(`benchmarks run ${TPCH_SF1} -c x=1 --config x=2`),
-    {
+  for (const option of ["--config", "--shared-config"]) {
+    assert.deepEqual(
+      parseComment(`benchmarks run ${TPCH_SF1} ${option} x=1;DROP`),
+      {
+        kind: "invalid",
+        message:
+          "Invalid config `x=1;DROP`; expected a safe `key=value` token.",
+      },
+    );
+  }
+
+  for (const options of [
+    "-c x=1 --config x=2",
+    "--shared-config x=1 --shared-config x=2",
+    "--shared-config x=1 --config x=2",
+    "--config x=1 --shared-config x=2",
+    "-c x=1 --shared-config x=2",
+  ]) {
+    assert.deepEqual(parseComment(`benchmarks run ${TPCH_SF1} ${options}`), {
       kind: "invalid",
       message: "Config `x` may be specified only once.",
-    },
-  );
-  assert.deepEqual(
-    parseComment(`benchmarks run ${TPCH_SF1} --shared-config x=1 --config x=2`),
-    {
-      kind: "invalid",
-      message: "Config `x` may be specified only once.",
-    },
-  );
+    });
+  }
 });
 
 test("sanitizes benchmark capacity", () => {

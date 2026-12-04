@@ -164,6 +164,35 @@ test("persists shared configs", () => {
   }
 });
 
+test("retains shared and head-only configs across database reopen", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "job-database-configs-"));
+  const databasePath = path.join(root, "jobs.db");
+  const sharedConfigs = [
+    "datafusion.execution.target_partitions=256",
+    "datafusion.execution.batch_size=8192",
+  ];
+  const headConfigs = [
+    "distributed.collect_dynamic_filters=false",
+    "distributed.max_tasks_per_stage=8",
+  ];
+
+  const database = new JobDatabase(databasePath);
+  try {
+    database.enqueue({ ...JOB, sharedConfigs, headConfigs });
+  } finally {
+    database.close();
+  }
+
+  const reopened = new JobDatabase(databasePath);
+  try {
+    const queued = reopened.getJobForComment(JOB.commentId);
+    assert.deepEqual(queued?.sharedConfigs, sharedConfigs);
+    assert.deepEqual(queued?.headConfigs, headConfigs);
+  } finally {
+    reopened.close();
+  }
+});
+
 test("claims a pending job atomically", () => {
   const database = new JobDatabase(":memory:");
   try {
